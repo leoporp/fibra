@@ -2035,8 +2035,10 @@ function viewProgreso(){
     '<div class="stats"><div class="stat"><b>'+st+'</b><span>'+(st === 1 ? "semana seguida" : "semanas seguidas")+'</span></div><div class="stat"><b>'+best+'</b><span>mejor racha</span></div><div class="stat"><b>'+wc+'/'+weekGoal(monday(fNow()))+'</b><span>'+(weekSkip(monday(fNow())) ? "semana en pausa" : "días esta semana")+'</span></div></div>'+
     '<h2>Dolor y constancia</h2><div id="painbox">'+painHtml()+'</div>'+insight()+
     '<h2>Desde la última cita</h2>'+citaHtml("l")+
-    '<h2>Segunda opinión</h2><p class="small muted" style="margin-top:0">Copia tus últimas 4 semanas (rutina, cargas, dolor y notas) y pégalas en tu proyecto de Claude. Lo que te diga, confírmalo con Santiago.</p>'+
+    '<h2>Resúmenes</h2><p class="small muted" style="margin-top:0">Para tu proyecto de Claude: tus últimas 4 semanas (rutina, cargas, dolor y notas). Lo que te diga, confírmalo con Santiago.</p>'+
     '<div class="row"><button class="btn ghost" data-aicopy>Copiar para Claude</button></div>'+
+    '<p class="small muted">Para el bot del trabajo: los últimos 7 días frente a los 7 anteriores, corto y sin notas personales.</p>'+
+    '<div class="row"><button class="btn ghost" data-workcopy>Copiar resumen semanal</button></div>'+
 
     '<h2>Tus registros</h2><p class="small muted" style="margin-top:0">Toca un día para corregir o completar el dolor, el hielo, el calor y las pausas.</p>'+historyHtml()+
     fundHtml+'<h2>Recompensas</h2>'+rw+'<div class="row">'+(all.length > shown.length || showAllRw ? '<button class="btn ghost" data-allrw>'+(showAllRw ? "Ver menos" : "Ver todas ("+all.length+")")+'</button>' : '')+'<button class="btn ghost" data-addrw>Agregar recompensa</button></div>';
@@ -2105,6 +2107,70 @@ function aiText(){
   }
   if (!nDays) t += "\nNo hay registros en estas 4 semanas.\n";
   t += "\nAnaliza mi progreso con lo que dicen tus instrucciones.";
+  return t;
+}
+/* ---------- resumen semanal para el bot del trabajo: últimos 7 días frente a los 7 anteriores.
+   Tono profesional y corto: sin notas, puntos, fondo ni nombres de ejercicios (decisión de Leo, dic 2026). ---------- */
+function workPeriod(endOff){
+  const today = fNow(), keys = [];
+  for (let i = endOff + 6; i >= endOff; i--) keys.push(key(addDays(today, -i)));
+  const c = {keys, trained: 0, done: 0, pl: [], pr: [], logged: 0, ice: 0, heat: 0, brk: [], paused: 0};
+  for (const k of keys){
+    const st = dayStats(k), l = state.logs[k];
+    if (isPaused(k)) c.paused++;
+    if (st.counts) c.trained++;
+    c.done += st.done;
+    if (st.logged || st.done) c.logged++;
+    if (!l) continue;
+    if (typeof l.painL === "number") c.pl.push(l.painL);
+    if (typeof l.painR === "number") c.pr.push(l.painR);
+    if (l.ice) c.ice++;
+    if (l.heat) c.heat++;
+    if (typeof l.breaks === "number" && l.breaks > 0) c.brk.push(l.breaks);
+  }
+  const free = 7 - c.paused;
+  c.goal = free ? Math.max(1, Math.round(free/7*state.weeklyGoal)) : 0;
+  return c;
+}
+function rangeTxt(a, b){
+  const A = parseKey(a), B = parseKey(b), m = d => d.toLocaleDateString("es-CO", {month:"short"}).replace(/\./g, "");
+  if (A.getFullYear() !== B.getFullYear()) return A.getDate()+" "+m(A)+" "+A.getFullYear()+" – "+B.getDate()+" "+m(B)+" "+B.getFullYear();
+  if (A.getMonth() !== B.getMonth()) return A.getDate()+" "+m(A)+" – "+B.getDate()+" "+m(B)+" "+B.getFullYear();
+  return A.getDate()+"–"+B.getDate()+" "+m(B)+" "+B.getFullYear();
+}
+function workText(){
+  const cur = workPeriod(0), prev = workPeriod(7), tk = key(fNow());
+  const avg = a => a.length ? a.reduce((x,y) => x+y, 0)/a.length : null;
+  const num = v => v === null ? "sin registro" : f1c(v);
+  const dias = n => n + (n === 1 ? " día" : " días");
+  const brk = a => { const v = avg(a); return v === null ? "sin registro" : BRK[Math.min(5, Math.max(1, Math.round(v))) - 1].toLowerCase(); };
+  const goalTxt = c => c.goal ? c.trained + " de " + c.goal : c.trained + " (semana en pausa)";
+  let t = "Resumen de rehabilitación (epicondilitis en ambos codos)\n";
+  t += "Periodo: " + rangeTxt(cur.keys[0], cur.keys[6]) + ", comparado con los 7 días anteriores\n\n";
+  t += "Constancia\n";
+  t += "- Días con ejercicios: " + goalTxt(cur) + " (antes: " + goalTxt(prev) + ")\n";
+  t += "- Ejercicios hechos: " + cur.done + " (antes: " + prev.done + ")\n";
+  if (cur.paused) t += "- Meta en pausa " + dias(cur.paused) + " (viaje o enfermedad)\n";
+  t += "\nDolor (0 a 10, promedio del día)\n";
+  t += "- Brazo izquierdo: " + num(avg(cur.pl)) + " (antes " + num(avg(prev.pl)) + ")\n";
+  t += "- Brazo derecho: " + num(avg(cur.pr)) + " (antes " + num(avg(prev.pr)) + ")\n";
+  t += "\nCuidados\n";
+  t += "- Pausas activas: " + (cur.brk.length ? brk(cur.brk) + ", en promedio" : "sin registro") + " (antes: " + brk(prev.brk) + ")\n";
+  t += "- Hielo: " + dias(cur.ice) + " (antes: " + prev.ice + ") · Calor: " + dias(cur.heat) + " (antes: " + prev.heat + ")\n";
+  const lv = lastVisit();
+  t += "\nSeguimiento\n";
+  t += "- Última cita de fisioterapia: " + (lv ? "hace " + dias(Math.round((parseKey(tk) - parseKey(lv.d))/864e5)) : "sin cita registrada en la app") + "\n";
+  t += "- Días sin registro: " + (7 - cur.logged) + " de 7\n";
+  const pc = avg(cur.pl.concat(cur.pr)), pp = avg(prev.pl.concat(prev.pr)), parts = [];
+  if (pc === null) parts.push("no hay datos de dolor en estos 7 días");
+  else if (pp === null) parts.push("no hay dolor registrado en los 7 días anteriores para comparar");
+  else { const d = pc - pp;
+    parts.push(d >= 1.5 ? "el dolor sube" : d >= 0.5 ? "el dolor sube levemente" : d <= -1.5 ? "el dolor baja" : d <= -0.5 ? "el dolor baja levemente" : "el dolor se mantiene estable"); }
+  if (!cur.goal) parts.push("la meta estuvo en pausa");
+  else if (cur.trained >= cur.goal) parts.push("la constancia cumple la meta");
+  else if (!cur.trained) parts.push("no hubo días con ejercicios");
+  else parts.push("la constancia está por debajo de la meta");
+  t += "\nTendencia: " + parts.join(" y ") + "." + (cur.logged < 3 ? " Hay pocos días con registro, así que hay que tomarlo con cautela." : "");
   return t;
 }
 /* ---------- cita con Santiago: resumen desde la última cita y modo fisio ---------- */
@@ -3053,6 +3119,7 @@ document.addEventListener("click", ev => {
     state.rewards = state.rewards.filter(r => r.id !== d.delrw); save(); render(); return;
   }
   if (d.goal){ state.weeklyGoal = Math.min(7, Math.max(1, state.weeklyGoal + Number(d.goal))); save(); render(); return; }
+  if (d.workcopy !== undefined){ copyText(workText()).then(ok => toast(ok ? "Copiado. Pégalo en el bot del trabajo" : "No pude copiar. Inténtalo otra vez")); return; }
   if (d.aicopy !== undefined){
     const txt = aiText(), done = () => toast("Copiado. Pégalo en tu proyecto de Claude");
     const fallback = () => { const ta = document.createElement("textarea"); ta.value = txt; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
