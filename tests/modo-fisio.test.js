@@ -91,7 +91,7 @@ server.listen(8801,async()=>{
  ok(roll && roll.sets===2 && roll.reps===3 && roll.src==='s' && roll.confirmed && st.sessions.some(s=>s.items.includes(roll.id)),'enrollador agregado a una sesión');
  ok(st.weeklyGoal===3 && st.visits.length===1 && st.visits[0].changes.length===5 && /dolor de 3/.test(st.visits[0].loadRule),'cita guardada con cambios '+JSON.stringify([st.weeklyGoal,st.visits]));
  ok(await p.evaluate(()=>localStorage.getItem('fibra-fisio'))===null,'borrador limpio');
- ok(/Última cita guardada: 14 (de )?oct/.test(await p.locator('.item.cita').innerText()),'Rutina muestra la última cita');
+ ok(/Última cita: 14 (de )?oct/.test(await p.locator('.item.cita').innerText()),'Rutina muestra la última cita');
  ok(/Indicación de Santiago/.test(await (async()=>{ await p.locator('.exrow .thumb[data-detail="ecc_ext"]').click(); await p.waitForTimeout(300); const t=await sheet.innerText(); await p.locator('.sheet [data-close]').first().click(); await p.waitForTimeout(300); return t; })()),'el detalle muestra la indicación');
  await p.locator('[data-tab="progreso"]').click(); await p.waitForTimeout(400);
  ok(/La cita fue hoy/.test(await p.locator('.cita-sum').innerText()),'Progreso: la cita fue hoy');

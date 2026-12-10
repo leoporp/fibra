@@ -49,11 +49,11 @@ server.listen(8787,async()=>{
  const t=await p.evaluate(()=>JSON.parse(localStorage.getItem('fibra-state-v1')).logs['2026-10-10']);
  ok(t.heat===false && t.painL===0,'today log untouched '+JSON.stringify(t));
  ok(hoyHeat && hoyHeat.heat===true,'today draft still has unsaved heat');
- // add a day without data (Oct 7) → +5
+ // add a day without data (Oct 7)
  const r7=p.locator('.dayrow[data-editday="2026-10-07"]'); await r7.click(); await p.waitForTimeout(150);
  ok(await p.locator('[data-clearday]').count()===0,'no delete button for empty day');
  await p.locator('#e-painR [data-painv="painR:3"]').click(); await p.locator('#e-save').click(); await p.waitForTimeout(100);
- ok(/\+5/.test(await p.locator('#toast').innerText()),'+5 on new day: '+await p.locator('#toast').innerText());
+ ok(/guardado/.test(await p.locator('#toast').innerText()) && !/\+/.test(await p.locator('#toast').innerText()),'saved, without points: '+await p.locator('#toast').innerText());
  // delete yesterday
  await p.locator('.dayrow[data-editday="2026-10-09"]').click(); await p.waitForTimeout(150);
  await p.locator('[data-clearday]').click(); await p.locator('[data-clearday]').click(); await p.waitForTimeout(100);

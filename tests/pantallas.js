@@ -44,10 +44,7 @@ server.listen(8790,async()=>{
   await p.locator('.sheet [data-painguide]').click(); await S('11_guide_from_edit');
   await p.locator('[data-guideback]').click(); await S('12_back_to_edit');
   await p.locator('[data-close]').first().click();
-  await p.locator('[data-spend]').click(); await S('13_spend');
-  await p.locator('[data-close]').first().click();
-  await p.locator('[data-addrw]').click(); await S('14_reward_form');
-  await p.locator('[data-close]').first().click();
+  await p.locator('[data-editday]').first().scrollIntoViewIfNeeded(); await S('13_registros');
   await p.locator('[data-tab="rutina"]').click(); await S('15_rutina');
   await p.locator('[data-editsess]').first().click(); await S('16_sess_editor');
   await p.locator('[data-sx="0"]').click(); await S('17_ex_form');

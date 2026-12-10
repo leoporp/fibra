@@ -24,7 +24,6 @@ server.listen(8813,async()=>{
    localStorage.setItem('fibra-state-v1',JSON.stringify(s)); });
  await p.reload(); await p.waitForTimeout(300);
  await p.locator('[data-tab="progreso"]').click(); await p.waitForTimeout(200);
- ok((await p.locator('.stat').first().innerText()).startsWith('0'),'sin pausa la racha se rompió (0)');
  await p.locator('[data-tab="hoy"]').click(); await p.waitForTimeout(200);
  ok(/de 4 días/.test(await goal(p)),'meta normal 4');
  // pausar desde ayer (lunes 9), por viaje
@@ -49,9 +48,7 @@ server.listen(8813,async()=>{
  await p.evaluate(()=>{ const s=JSON.parse(localStorage.getItem('fibra-state-v1')); s.pauses.push({id:'px',from:'2026-11-02',to:'2026-11-08',why:'enfermo'}); localStorage.setItem('fibra-state-v1',JSON.stringify(s)); });
  await p.reload(); await p.waitForTimeout(300);
  await p.locator('[data-tab="progreso"]').click(); await p.waitForTimeout(200);
- ok((await p.locator('.stat').first().innerText()).startsWith('1'),'semana en pausa no rompe la racha (1)');
  await p.locator('[data-tab="hoy"]').click(); await p.waitForTimeout(200);
- ok(/\$30\.000/.test(await p.locator('.fundline').innerText()),'fondo: 4 días ($20.000) + 1 semana ($10.000), sin bono por la semana pausada: '+await p.locator('.fundline').innerText());
  // días pausados en Tus registros
  await p.locator('[data-tab="progreso"]').click(); await p.waitForTimeout(200);
  ok(/En pausa/.test(await p.locator('[data-editday="2026-11-10"]').innerText()),'Tus registros marca los días en pausa');

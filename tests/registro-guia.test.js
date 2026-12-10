@@ -32,7 +32,7 @@ server.listen(8791,async()=>{
  await p.locator('[data-guideback]').click();
  // Progreso order
  await p.locator('[data-tab="progreso"]').click(); await p.waitForTimeout(100);
- const hs=await p.locator('h2').allInnerTexts(); console.log(hs); ok(hs[0].startsWith('Dolor')&&hs.indexOf('Tu fondo')>hs.indexOf('Tus registros'),'order');
+ const hs=await p.locator('h2').allInnerTexts(); console.log(hs); ok(hs[0].startsWith('Dolor')&&!hs.includes('Tu fondo')&&!hs.includes('Recompensas')&&hs.includes('Tus registros'),'order');
  ok(errors.length===0,'no errors '+errors.join(';'));
  await b.close(); server.close();
 });

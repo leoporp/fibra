@@ -33,6 +33,7 @@ server.listen(8841,async()=>{const b=await chromium.launch();const ctx=await b.n
  ok(/Pausas activas: a medias, en promedio \(antes: poco\)/.test(t),'pausas activas');
  ok(/Hielo: 1 día \(antes: 0\) · Calor: 1 día \(antes: 0\)/.test(t),'hielo y calor');
  ok(/Última cita de fisioterapia: hace 14 días/.test(t),'última cita');
+ ok(/Próxima cita de fisioterapia: sin fecha/.test(t),'sin próxima cita');
  ok(/Días sin registro: 3 de 7/.test(t),'días sin registro (5, 7 y 8 de dic, y hoy por el ejercicio marcado al inicio)');
  ok(/Tendencia: el dolor sube levemente y la constancia está por debajo de la meta\.$/.test(t),'tendencia');
  ok(!/secreto|\$|puntos|dolor 9/.test(t) && !t.includes(exName),'sin notas, fondo, puntos, nombres de ejercicios ni días viejos');

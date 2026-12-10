@@ -7,7 +7,7 @@ const H = require('./util.js');
   await p.evaluate(h.SEED); await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('fibra-state-v1')); s.v = 8; for (const k in s.logs) delete s.logs[k].items; localStorage.setItem('fibra-state-v1', JSON.stringify(s)); });
   await p.reload(); await p.waitForTimeout(400);
   const read = async () => { await p.locator('[data-tab="progreso"]').click(); await p.waitForTimeout(500);
-    return {pts: await p.locator('.fibers .lvl span').innerText(), fund: await p.locator('.fundtop b').innerText(), full: await p.locator('#painbox .sbar[opacity="0.85"]').count(), racha: await p.locator('.stat b').first().innerText()}; };
+    return {regs: (await p.locator('.days .dayrow').allInnerTexts()).slice(1).join('|'), full: await p.locator('#painbox .sbar[opacity="0.85"]').count()}; };
   const before = await read(); const same = (x, m) => ok(JSON.stringify(x) === JSON.stringify(before), m + ' ' + JSON.stringify(x));
   ok(before.full >= 10, 'hay sesiones completas en el historial (' + before.full + ')');
 
@@ -15,7 +15,7 @@ const H = require('./util.js');
   await p.locator('[data-tab="rutina"]').click(); await p.locator('[data-add]').click();
   await p.locator('#f-name').fill('Enrollador de muñeca'); await p.locator('#f-sess').selectOption({index: 0}); await p.locator('[data-saveex]').click(); await p.waitForTimeout(400);
   await p.locator('[data-close]').first().click().catch(() => {});
-  same(await read(), 'agregar un ejercicio a una sesión no cambia puntos, fondo, racha ni sesiones completas:');
+  same(await read(), 'agregar un ejercicio a una sesión no cambia los ejercicios de los días pasados ni las sesiones completas:');
   let st = await ST(p);
   ok(st.v === 9 && st.logs['2026-10-09'].items.length === 5 && !st.logs['2026-10-09'].items.some(id => !st.sessions.some(s => s.items.includes(id)) ), 'los días pasados guardaron su lista de 5 ejercicios');
   ok(st.sessions[0].items.length === 6, 'la sesión A ahora tiene 6');
