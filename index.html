@@ -248,6 +248,17 @@ section{margin-bottom:6px}
 .tag.xtag{margin:0 0 0 4px;padding:0 7px;font-size:11px;vertical-align:1px}
 .xtxt{font-weight:700;color:var(--accent)}
 .addextra{margin-top:14px}
+.pickgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pickc{display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:8px 8px 12px;box-shadow:var(--shadow);cursor:pointer;transition:transform .15s ease}
+.pickc:active{transform:scale(.97)}
+.pickc:last-child:nth-child(odd){grid-column:1 / -1}
+.pickc:last-child:nth-child(odd) .pickart{aspect-ratio:2.4}
+.pickart{display:flex;align-items:center;justify-content:center;aspect-ratio:1.45;border-radius:12px;background:var(--bg);overflow:hidden;margin-bottom:4px}
+.pickart svg{width:100%;height:100%}
+.pickart .ph{font:800 34px var(--display, inherit);color:var(--muted)}
+.pickn{font-weight:700;font-size:15px;line-height:1.25;padding:0 4px}
+.pickm{font-size:13px;color:var(--muted);padding:0 4px}
+.pickc.xt{border-style:dashed}
 .cal{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 10px 12px}
 .calhead{display:flex;align-items:center;gap:6px;margin-bottom:6px}
 .calhead b{flex:1;text-align:center}
@@ -1262,6 +1273,45 @@ function todayPlan(){
   const tk = key(fNow()), sess = sessionFor(tk), log = state.logs[tk] || {done:{}};
   return {sess, items: sess ? dayIds(tk, sess).filter(id => exById(id)) : [], done: id => !!(log.done && log.done[id])};
 }
+/* "Hacer uno ahora" (dic 2026, pedido de Leo): en vez de un ejercicio fijo, hasta 5 opciones para elegir.
+   Primero los pendientes de hoy; si son menos de 5, completa con ejercicios de otras sesiones (los que hace
+   más tiempo no hace), que al terminarlos quedan como extra del día. El orden de los de otras sesiones es estable en el día. */
+function oneOpts(){
+  const pl = todayPlan(), tk = key(fNow()), pend = pl.items.filter(id => !pl.done(id));
+  if (!pend.length) return [];
+  const out = pend.slice(0, 5).map(id => ({id, extra: false}));
+  if (out.length < 5){
+    const last = {}; Object.keys(state.logs).sort().forEach(k => { const l = state.logs[k]; if (l && l.done) for (const id in l.done) if (l.done[id]) last[id] = k; });
+    const hash = x => { let h = 0; for (const c of x + tk) h = (h*31 + c.charCodeAt(0)) | 0; return h; };
+    const seen = new Set(pl.items), others = [];
+    state.sessions.forEach(ss => ss.items.forEach(id => { const e = exById(id); if (e && !e.retired && !seen.has(id)){ seen.add(id); others.push(id); } }));
+    others.sort((a, b) => (last[a] || "") < (last[b] || "") ? -1 : (last[a] || "") > (last[b] || "") ? 1 : hash(a) - hash(b));
+    others.slice(0, 5 - out.length).forEach(id => out.push({id, extra: true}));
+  }
+  return out;
+}
+const oneRange = () => { const m = oneOpts().map(o => exMin(exById(o.id))), a = Math.min(...m), b = Math.max(...m); return a === b ? "unos " + a + " min" : a + " a " + b + " min"; };
+function onePickHtml(){
+  const cards = oneOpts().map(o => { const e = exById(o.id), art = e.art && ART[e.art] ? e.art : "";
+    return '<button class="pickc'+(o.extra ? ' xt' : '')+'" data-onego="'+e.id+'" aria-label="'+esc(e.name)+', unos '+exMin(e)+' minutos'+(o.extra ? ', de otra sesión' : '')+'">'+
+      '<span class="pickart">'+(art ? '<svg class="ill" viewBox="'+(ART[art].vb || "0 0 220 150")+'" aria-hidden="true" data-pickart="'+art+'">'+frameOf(ART[art], ART[art].thumbT, 0, true).inner+'</svg>' : '<span class="ph">'+esc(e.name.charAt(0))+'</span>')+'</span>'+
+      '<span class="pickn">'+esc(e.name)+'</span><span class="pickm">'+(o.extra ? '<b class="xtxt">Extra</b> · ' : '')+'unos '+exMin(e)+' min</span></button>'; }).join("");
+  const nx = oneOpts().some(o => o.extra);
+  return '<h3 style="margin:0 0 4px">¿Cuál haces ahora?</h3><p class="small muted" style="margin:0 0 12px">El que te provoque. Lo haces y vuelves a lo tuyo.'+(nx ? ' Los de otras sesiones quedan como extra de hoy.' : '')+'</p>'+
+    '<div class="pickgrid">'+cards+'</div><div class="row" style="margin-top:12px"><button class="btn ghost" data-close>Ahora no</button></div>';
+}
+/* Anima a la vez los dibujos de las tarjetas; se detiene solo cuando ya no están en pantalla. */
+function pickAnim(){
+  if (reduceMotion()) return;
+  const t0 = performance.now(); let lastDraw = 0;
+  const tick = now => {
+    const svgs = document.querySelectorAll("#sheet [data-pickart]"); if (!svgs.length) return;
+    if (!sheetDrag && now - lastDraw >= 40){ lastDraw = now;
+      svgs.forEach((el, i) => { const a = ART[el.dataset.pickart]; if (!a) return; const t = (((now - t0)/1000 + i*.37) % a.dur)/a.dur; el.innerHTML = frameOf(a, t, 0, true).inner; }); }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
 function nextUndone(afterId){
   const pl = todayPlan(), n = pl.items.length, start = afterId ? pl.items.indexOf(afterId) + 1 : 0;
   for (let i = 0; i < n; i++){ const id = pl.items[(start + i) % n]; if (id !== afterId && !pl.done(id)) return id; }
@@ -1296,6 +1346,7 @@ function setDone(id, val){
   const tk = key(fNow()), wasFull = dayStats(tk).full, wasCounts = dayStats(tk).counts, wasMet = weekMet(monday(fNow()));
   const sess = sessionFor(tk), log = ensureLog(tk);
   if (sess) log.session = sess.id;
+  if (val && sess && !dayIds(tk, sess).includes(id)) log.extra = (log.extra || []).filter(x => x !== id).concat(id);
   log.done[id] = val; morphSet.add(id);
   if (!val && log.extra && log.extra.includes(id)){ log.extra = log.extra.filter(x => x !== id); delete log.done[id]; if (!log.extra.length) delete log.extra; }
   const ex0 = exById(id); if (val && ex0) stampKg(log, ex0);
@@ -1334,7 +1385,7 @@ function loadNudge(e){
 const nudged = () => state.exercises.filter(loadNudge);
 
 /* timer */
-let tmr = null, actx = null, wakeLock = null, startNote = false, oneOnly = false;
+let tmr = null, actx = null, wakeLock = null, startNote = false, oneOnly = false, oneFree = null;
 const fmtSec = n => Math.floor(n/60) + ":" + pad(n%60);
 function unlockAudio(){ try { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch(e){} }
 function beep(n){
@@ -1392,7 +1443,7 @@ function completeSet(id, val){
   stampKg(log, e);
   repN = null; repKey = "";
   save();
-  if (n >= total){ stopTimer(); lastDoneId = id; const r = setDone(id, true); drawFlow(); toast(r.msg || "Ejercicio completo. +10"); return; }
+  if (n >= total){ stopTimer(); lastDoneId = id; const r = setDone(id, true); drawFlow(); toast(r.msg || "Ejercicio completo"); return; }
   if (e.perArm && n % 2 === 1){ stopTimer(); drawFlow(); toast("Ahora el brazo izquierdo"); return; }
   const rest = state.restSec || 60;
   startTimer(id, "rest", e.perArm ? Math.max(15, Math.round(rest - workSec(e))) : rest);
@@ -1400,7 +1451,7 @@ function completeSet(id, val){
 function drawFlow(){
   const box = $("#flow"); if (!box) return;
   const e = exById(detailId), pl = todayPlan(), idx = e ? pl.items.indexOf(e.id) : -1;
-  if (idx < 0){ box.hidden = true; return; }
+  if (idx < 0 && !(oneOnly && e && oneFree === e.id)){ box.hidden = true; return; }
   box.hidden = false;
   const isDone = pl.done(e.id), nx = oneOnly ? null : nextUndone(e.id), total = e.sets || 0, sd = Math.min(setsDone(e.id), total);
   const run = tmr && tmr.id === e.id ? tmr : null;
@@ -1684,7 +1735,7 @@ function viewHoy(){
   let list = "", cta = "";
   const firstUndone = nextUndone(null);
   if (items.length && firstUndone) cta = '<button class="btn block startbtn" data-start data-detail="'+firstUndone+'">'+(done === 0 ? "Empezar la sesión" : "Seguir con: " + esc(exById(firstUndone).name))+'</button>'+
-    (left > 1 ? '<button class="btn ghost block onebtn" data-one="'+firstUndone+'"><b>Hacer uno ahora:</b> <span>'+esc(exById(firstUndone).name)+' · unos '+exMin(exById(firstUndone))+' min</span></button>' : '');
+    (oneOpts().length ? '<button class="btn ghost block onebtn" data-onepick><b>Hacer uno ahora</b> <span>Elige entre '+oneOpts().length+' · '+oneRange()+'</span></button>' : '');
   if (!items.length) cta = '<div class="empty"><p style="margin-top:0">Esta sesión no tiene ejercicios todavía.</p><button class="btn" data-go="rutina">Editar rutina</button></div>';
   if (items.length) items.forEach((e, i) => {
     const on = !!log.done[e.id];
@@ -2638,7 +2689,7 @@ function openSheet(html, focusSel){
   if (f) try { f.focus({preventScroll: true}); } catch(e){ f.focus(); }
 }
 function closeSheet(opt){
-  stopTimer(); stopAnim(); oneOnly = false; detailId = null; draft = null; backTo = null; formFrom = null; editDay = null; guideFrom = null; fisioOn = false;
+  stopTimer(); stopAnim(); oneOnly = false; oneFree = null; detailId = null; draft = null; backTo = null; formFrom = null; editDay = null; guideFrom = null; fisioOn = false;
   const sc = $("#scrim"), sh = $("#sheet"), wasOpen = sheetOpen;
   sheetOpen = false; sc.classList.remove("open"); sheetClosedAt = wasOpen ? Date.now() : 0;
   clearTimeout(sheetHideT);
@@ -3153,8 +3204,8 @@ document.addEventListener("click", ev => {
   if (d.done){
     stopTimer(); lastDoneId = d.done; startNote = false;
     const r = setDone(d.done, true), nx = oneOnly ? null : nextUndone(d.done);
-    if (nx){ openDetail(nx); toast(r.msg || "Hecho. +10"); }
-    else { closeSheet(); toast(r.msg || "Hecho. +10"); window.scrollTo(0,0); }
+    if (nx){ openDetail(nx); toast(r.msg || "Hecho"); }
+    else { closeSheet(); toast(r.msg || "Hecho"); window.scrollTo(0,0); }
     return;
   }
   if (d.undone){ const lg = ensureLog(key(fNow())); if (lg.sets) lg.sets[d.undone] = 0; if (lg.reps) delete lg.reps[d.undone]; setDone(d.undone, false); drawFlow(); return; }
@@ -3179,8 +3230,10 @@ document.addEventListener("click", ev => {
   if (d.snooze){ const e = exById(d.snooze); if (e){ e.progSnooze = key(addDays(fNow(), 7)); save(); drawDetail(); toast("Te lo recuerdo en una semana"); } return; }
   if (d.rest){ state.restSec = Math.min(180, Math.max(15, (state.restSec || 60) + Number(d.rest))); save(); render(); return; }
   if (d.next !== undefined){ stopTimer(); startNote = false; const nx = nextUndone(detailId); if (nx) openDetail(nx); return; }
-  if (d.one){ startNote = false; oneOnly = true; openDetail(d.one); return; }
-  if (d.detail){ oneOnly = false; if (d.start !== undefined && dayStats(key(fNow())).done === 0){ preSheet(d.detail); return; } startNote = d.start !== undefined; openDetail(d.detail); return; }
+  if (d.one){ startNote = false; oneOnly = true; oneFree = null; openDetail(d.one); return; }
+  if (d.onepick !== undefined){ openSheet(onePickHtml()); pickAnim(); return; }
+  if (d.onego){ startNote = false; oneOnly = true; oneFree = d.onego; openDetail(d.onego); return; }
+  if (d.detail){ oneOnly = false; oneFree = null; if (d.start !== undefined && dayStats(key(fNow())).done === 0){ preSheet(d.detail); return; } startNote = d.start !== undefined; openDetail(d.detail); return; }
   if (d.gostart){ oneOnly = false; startNote = true; openDetail(d.gostart); return; }
   if (d.gear !== undefined){ const on = t.getAttribute("aria-pressed") !== "true"; t.setAttribute("aria-pressed", String(on)); t.classList.toggle("on", on); return; }
   if (d.spend !== undefined){ spendForm(); return; }
